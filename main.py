@@ -30,13 +30,24 @@ MAX_CHARS = 180
 
 
 def validate(line: str) -> None:
-    """Enforce the gate: 1-180 chars, single line, non-blank, unpadded."""
+    """Enforce the gate: 1-180 chars, single line, non-blank, unpadded.
+
+    Also rejects control / non-printable characters (tabs, NUL, DEL,
+    zero-width marks, ...): they could smuggle invisible padding past
+    the length check or break downstream plain-text rendering, and a
+    one-line excuse has no legitimate use for them. Ordinary spaces
+    are the only whitespace allowed inside the line.
+    """
     if not line or not line.strip():
         raise ValueError("entry is empty or whitespace-only")
     if len(line) != len(line.strip()):
         raise ValueError("entry has leading or trailing whitespace")
     if "\n" in line or "\r" in line:
         raise ValueError("entry must be a single line")
+    bad = [ch for ch in line if ch != " " and not ch.isprintable()]
+    if bad:
+        codes = ", ".join(f"U+{ord(ch):04X}" for ch in bad)
+        raise ValueError(f"entry contains control/non-printable characters: {codes}")
     if len(line) > MAX_CHARS:
         raise ValueError(f"entry is {len(line)} chars, over the {MAX_CHARS} limit")
 
